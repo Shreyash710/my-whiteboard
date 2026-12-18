@@ -1,33 +1,51 @@
-# 🎨 My Whiteboard
+# Flagship Whiteboard
 
-![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
-![Platform: Windows](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)
-![Version: 1.0.0](https://img.shields.io/badge/Version-1.0.0-brightgreen.svg)
+Draw, annotate multi-page PDFs, and keep independent whiteboards on your computer. The default desktop app uses Electron, React, TypeScript and tldraw.
 
-A high-performance, infinite-canvas whiteboard desktop application built with web technologies. Designed for seamless brainstorming, sketching, and diagramming with a focus on fluid user experience and native performance.
+![Flagship showing a workshop PDF with a handwritten check mark](docs/preview.png)
 
-> **[🎥 Place a high-quality GIF here demonstrating the eraser or laser pointer in action]**
+## Run locally
 
-## ✨ Core Features
+Install Node.js 24 LTS and Git. From a terminal on Windows run
 
-* **Infinite Canvas & Hardware Acceleration:** Buttery smooth trackpad panning and infinite zooming mapped directly to OS scrolling standards.
-* **Smart Erasing Engine:** Features an Excalidraw-style time-decay eraser. It creates a sleek, translucent scrubbing trail and seamlessly deletes grouped items upon release.
-* **Presentation Laser Pointer (`K`):** A custom, fading laser trail with a perfectly tuned 1.2-second decay specifically designed for screen sharing and presentations.
-* **Native File System (Save/Load):** True desktop application behavior. Uses native Windows file picker dialogs to export and import `.board` configuration files, remembering your exact camera viewport position.
-* **Dynamic Styling & Custom Cursors:** Context-aware SVG cursors that auto-invert based on the active Dark/Light mode theme.
-* **Clipboard Integration:** Instantly paste screenshots directly into the center of your camera viewport using `Ctrl + V`.
-
-## 🛠️ Technology Stack
-
-* **[Electron](https://www.electronjs.org/):** Desktop application framework.
-* **[Fabric.js](http://fabricjs.com/):** HTML5 canvas graphics engine and object model.
-* **Vanilla HTML / CSS / JS:** Zero heavy frontend frameworks for ultra-fast startup times.
-
-## 🚀 Getting Started (For Developers)
-
-To run this project locally or build your own version, ensure you have [Node.js](https://nodejs.org/) installed.
-
-**1. Clone the repository**
-```bash
-git clone [https://github.com/YOUR_GITHUB_USERNAME/my-whiteboard.git](https://github.com/YOUR_GITHUB_USERNAME/my-whiteboard.git)
+```sh
+git clone https://github.com/Shreyash710/my-whiteboard.git
 cd my-whiteboard
+npm run setup
+npm start
+```
+
+The first installation downloads dependencies and Electron. After setup, the canvas, icons, translations, fonts, PDF renderer and worker run locally. The development server uses localhost port 5173. The installed app checks GitHub for updates when online.
+
+## Work with boards
+
+- **Boards** opens recent boards, creates a new one or restores a `.tldr` backup into a separate board. Edit the title in the header to rename a board.
+- **Import PDF** places each page on the canvas as a locked image. Use the page selector or arrows to move between pages. Draw over the page and undo annotations as usual. Keep the original for searchable text, links and forms.
+- **Export** saves the current canvas as PNG or SVG. PDF export flattens each imported page with its annotations. Marks outside those page boundaries are excluded. Without imported pages, the current canvas becomes one PDF page.
+- **Ctrl+S** saves an editable `.tldr` backup including all tabs and local media. Use backups to move between development, browser and installed profiles.
+- **F5** enters read-only presentation mode. Press **Esc** to exit. The keyboard button lists common shortcuts.
+
+Local autosave stores changes in IndexedDB and reopens the most recent board. A crash may lose the latest unsaved strokes. Clearing app data removes local boards. Keep independent backups. Old temporary PDF links from the iframe prototype require reimporting the original file.
+
+## Check and build
+
+```sh
+npm --prefix legacy ci --omit=optional --ignore-scripts
+npm run lint
+npm run build
+npm test
+```
+
+The Windows Electron tests use temporary profiles. They check PDF navigation, drawing, recovery, backup restore, invalid files, exports, the production shell and the legacy canvas. The legacy test skips if its dependencies are absent.
+
+## Windows distribution
+
+The [tldraw SDK requires a valid production license](https://tldraw.dev/community/license). Set `VITE_TLDRAW_LICENSE_KEY` in `flagship-whiteboard/.env.local` before running `npm run dist`. The x64 NSIS installer is built under `flagship-whiteboard/release/`. The SDK key is included in the client bundle. Never put a private credential in a Vite variable.
+
+For GitHub distribution, configure the same name as a repository Actions secret. Increment the app version and lockfile, then manually run **Desktop checks** on main with the release option enabled. Review the draft installer and update metadata before publishing. Use a Windows signing certificate for trusted releases. Installed builds check for newer published versions and ask before downloading. Drafts do not reach users.
+
+## Original Fabric app
+
+To open older `.board` files, run `npm --prefix legacy ci --omit=optional` then `npm run legacy`. The original app imports the first PDF page and uses its own file format. To transfer a drawing, export a PNG and paste it into Flagship. This flattens the drawing.
+
+The repository's original code is [MIT licensed](LICENSE). Third-party packages, including tldraw and its assets, retain their own licenses.

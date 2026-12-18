@@ -1,41 +1,18 @@
 {
   "name": "my-whiteboard",
-  "productName": "My Whiteboard",
-  "version": "1.0.0",
-  "description": "A high-performance, infinite-canvas whiteboard desktop application with native file system saving, laser pointers, and Excalidraw-style erasing.",
-  "main": "main.js",
-  "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win --x64"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/YOUR_GITHUB_USERNAME/my-whiteboard.git"
-  },
-  "keywords": [
-    "whiteboard",
-    "canvas",
-    "electron",
-    "fabricjs",
-    "drawing-app"
-  ],
-  "author": "Your Name Here",
+  "private": true,
+  "version": "1.1.0",
   "license": "MIT",
-  "build": {
-    "appId": "com.yourname.mywhiteboard",
-    "directories": {
-      "output": "dist"
-    },
-    "win": {
-      "target": "portable",
-      "icon": "build/icon.ico"
-    }
-  },
-  "devDependencies": {
-    "electron": "^30.0.0",
-    "electron-builder": "^24.13.3"
-  },
-  "dependencies": {
-    "tldraw": "^5.4.2"
+  "author": "Shreyash710",
+  "repository": "github:Shreyash710/my-whiteboard",
+  "scripts": {
+    "setup": "npm --prefix flagship-whiteboard ci",
+    "start": "npm --prefix flagship-whiteboard run start",
+    "dev": "npm --prefix flagship-whiteboard run dev",
+    "build": "npm --prefix flagship-whiteboard run build",
+    "lint": "npm --prefix flagship-whiteboard run lint",
+    "test": "npm --prefix flagship-whiteboard run test",
+    "dist": "npm --prefix flagship-whiteboard run dist",
+    "legacy": "npm --prefix legacy start"
   }
 }

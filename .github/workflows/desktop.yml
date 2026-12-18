@@ -1,0 +1,57 @@
+name: Desktop checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build a draft Windows release with the configured SDK key
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            flagship-whiteboard/package-lock.json
+            legacy/package-lock.json
+      - run: npm run setup
+      - run: npm --prefix legacy ci --omit=optional --ignore-scripts
+      - run: npm --prefix flagship-whiteboard audit --audit-level=high
+      - run: npm --prefix legacy audit --omit=optional --audit-level=high
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run setup
+      - run: npm run dist
+        env:
+          VITE_TLDRAW_LICENSE_KEY: ${{ secrets.VITE_TLDRAW_LICENSE_KEY }}
+      - name: Upload installer and update metadata
+        working-directory: flagship-whiteboard
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $files = Get-ChildItem release/*.exe,release/*.blockmap,release/latest.yml -File
+          if ($files.Count -lt 3) { throw 'Missing release artifacts' }
+          gh release create "v$version" --target "$env:GITHUB_SHA" --draft --generate-notes --title "Flagship Whiteboard $version" @($files.FullName)

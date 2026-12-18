@@ -1,0 +1,18 @@
+appId: io.github.shreyash710.flagship
+productName: Flagship Whiteboard
+directories:
+  output: release
+files:
+  - dist/**/*
+  - main.cjs
+  - preload.cjs
+win:
+  icon: ../build/icon.ico
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+publish:
+  provider: github
+  owner: Shreyash710
+  repo: my-whiteboard

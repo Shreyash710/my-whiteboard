@@ -1,8 +1,14 @@
+import * as pdfjsLib from './node_modules/pdfjs-dist/build/pdf.mjs'
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./node_modules/pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
+fabric.FabricObject.ownDefaults.originX = 'left'
+fabric.FabricObject.ownDefaults.originY = 'top'
+
 const canvas = new fabric.Canvas('c', {
     width: window.innerWidth, height: window.innerHeight,
     isDrawingMode: false, selection: true
 });
 
+canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
 canvas.targetFindTolerance = 10;
 
 // State Variables
@@ -59,13 +65,13 @@ function loadHistory(index) {
     isHistoryLocked = true;
     let state = JSON.parse(historyStack[index]);
     
-    canvas.loadFromJSON(state, () => {
+    canvas.loadFromJSON(state).then(() => {
         if(state.camera) canvas.setViewportTransform(state.camera);
         canvas.renderAll();
         isHistoryLocked = false;
         historyIndex = index;
         updateZoomUI();
-    });
+    }).catch(err => { isHistoryLocked = false; alert(err.message); });
 }
 
 document.getElementById('undo-btn').addEventListener('click', () => loadHistory(historyIndex - 1));
@@ -84,7 +90,7 @@ window.addEventListener('paste', (e) => {
             const blob = item.getAsFile();
             const reader = new FileReader();
             reader.onload = function(f) {
-                fabric.Image.fromURL(f.target.result, function(img) {
+                fabric.FabricImage.fromURL(f.target.result).then(img => {
                     let center = { 
                         x: (canvas.width/2)/canvas.getZoom() - canvas.viewportTransform[4]/canvas.getZoom(), 
                         y: (canvas.height/2)/canvas.getZoom() - canvas.viewportTransform[5]/canvas.getZoom() 
@@ -148,8 +154,7 @@ let resizeTimer;
 window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-        canvas.setWidth(window.innerWidth); 
-        canvas.setHeight(window.innerHeight); 
+        canvas.setDimensions({width: window.innerWidth, height: window.innerHeight});
         canvas.renderAll();
     }, 150); // Waits 150ms after the user stops dragging
 });
@@ -177,7 +182,7 @@ canvas.on('mouse:wheel', function(opt) {
         // Normalizes the zoom speed using an exponential curve for smooth scaling
         let zoomMultiplier = Math.exp(-e.deltaY * 0.005); 
         let zoom = canvas.getZoom() * zoomMultiplier;
-        applyZoom(zoom, { x: e.offsetX, y: e.offsetY });
+        applyZoom(zoom, new fabric.Point(e.offsetX, e.offsetY));
     } else {
         // Smooth panning
         let vpt = canvas.viewportTransform; 
@@ -207,7 +212,7 @@ document.getElementById('menu-save').addEventListener('click', async () => {
         const writable = await handle.createWritable();
         await writable.write(json);
         await writable.close();
-    } catch (err) {}
+    } catch (err) { if (err.name !== 'AbortError') alert('File operation failed: ' + err.message); }
 });
 
 document.getElementById('menu-open').addEventListener('click', async () => {
@@ -219,13 +224,14 @@ document.getElementById('menu-open').addEventListener('click', async () => {
         const text = await file.text();
         
         let state = JSON.parse(text);
-        canvas.loadFromJSON(state, () => {
+        if (!Array.isArray(state?.objects)) throw new Error('Invalid board file');
+        await canvas.loadFromJSON(state).then(() => {
             if(state.camera) canvas.setViewportTransform(state.camera);
             canvas.renderAll(); 
             updateZoomUI(); 
             saveHistory();
         });
-    } catch (err) {}
+    } catch (err) { if (err.name !== 'AbortError') alert('File operation failed: ' + err.message); }
 });
 
 document.getElementById('menu-export').addEventListener('click', () => {
@@ -249,12 +255,12 @@ document.getElementById('menu-theme').addEventListener('click', () => {
     
     if (!isDarkMode) {
         icon.classList.replace('fa-moon', 'fa-sun');
-        canvas.setBackgroundColor('#f3f4f6', canvas.renderAll.bind(canvas));
+        canvas.backgroundColor = '#f3f4f6'; canvas.renderAll();
         primarySwatch.dataset.val = '#000000'; primarySwatch.style.background = '#000000';
         if (pStroke === '#ffffff') { pStroke = '#000000'; canvas.freeDrawingBrush.color = pStroke; }
     } else {
         icon.classList.replace('fa-sun', 'fa-moon');
-        canvas.setBackgroundColor('#121212', canvas.renderAll.bind(canvas));
+        canvas.backgroundColor = '#121212'; canvas.renderAll();
         primarySwatch.dataset.val = '#ffffff'; primarySwatch.style.background = '#ffffff';
         if (pStroke === '#000000') { pStroke = '#ffffff'; canvas.freeDrawingBrush.color = pStroke; }
     }
@@ -317,10 +323,10 @@ document.getElementById('opacity-slider').addEventListener('input', (e) => {
 document.getElementById('opacity-slider').addEventListener('change', () => { if(canvas.getActiveObject()) saveHistory(); });
 
 // Layer Controls
-document.getElementById('layer-bottom').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.sendToBack(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
-document.getElementById('layer-down').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.sendBackwards(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
-document.getElementById('layer-up').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.bringForward(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
-document.getElementById('layer-top').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.bringToFront(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
+document.getElementById('layer-bottom').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.sendObjectToBack(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
+document.getElementById('layer-down').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.sendObjectBackwards(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
+document.getElementById('layer-up').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.bringObjectForward(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
+document.getElementById('layer-top').addEventListener('click', () => { if(canvas.getActiveObject()) { canvas.bringObjectToFront(canvas.getActiveObject()); canvas.renderAll(); saveHistory();} });
 
 // --- TOOL SELECTION EVENTS ---
 ['select', 'pan', 'draw', 'laser', 'text', 'rect', 'circle', 'line', 'arrow', 'eraser'].forEach(tool => {
@@ -407,7 +413,7 @@ function getDashArray() {
 }
 
 canvas.on('mouse:down', function(opt) {
-    const pointer = canvas.getPointer(opt.e);
+    const pointer = canvas.getScenePoint(opt.e);
     
     if (currentTool === 'pan' || spacePressed || opt.e.altKey) {
         isPanning = true; lastPosX = opt.e.clientX; lastPosY = opt.e.clientY; return;
@@ -463,7 +469,7 @@ canvas.on('mouse:down', function(opt) {
 });
 
 canvas.on('mouse:move', function(opt) {
-    const pointer = canvas.getPointer(opt.e);
+    const pointer = canvas.getScenePoint(opt.e);
     
     if (isPanning) {
         let e = opt.e; let vpt = this.viewportTransform;
@@ -579,7 +585,7 @@ document.getElementById('image-loader').addEventListener('change', function(e) {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = function(f) {
-        fabric.Image.fromURL(f.target.result, function(img) {
+        fabric.FabricImage.fromURL(f.target.result).then(img => {
             let center = { x: (canvas.width/2)/canvas.getZoom() - canvas.viewportTransform[4]/canvas.getZoom(), y: (canvas.height/2)/canvas.getZoom() - canvas.viewportTransform[5]/canvas.getZoom() };
             if(img.width > 500) img.scaleToWidth(500);
             img.set({ left: center.x - (img.getScaledWidth()/2), top: center.y - (img.getScaledHeight()/2) });
@@ -595,11 +601,6 @@ document.getElementById('image-loader').addEventListener('change', function(e) {
 // flow. pdf.js does its heavy parsing off the main thread (see the workerSrc
 // setup in index.html), and everything here is async, so the UI never freezes.
 async function importPdfAsImage(file) {
-    if (!window.pdfjsLib) {
-        console.error('pdf.js failed to load; cannot import PDF.');
-        return;
-    }
-
     const arrayBuffer = await file.arrayBuffer();
 
     // getDocument() + page.render() are both async and run their parsing work
@@ -609,7 +610,8 @@ async function importPdfAsImage(file) {
 
     // Render at 2x for a crisp result on high-DPI screens; Fabric will scale
     // the resulting image down to fit the board anyway.
-    const renderScale = 2;
+    const size = page.getViewport({scale: 1});
+    const renderScale = Math.min(2, 2800 / Math.max(size.width, size.height));
     const viewport = page.getViewport({ scale: renderScale });
 
     const offscreen = document.createElement('canvas');
@@ -621,7 +623,7 @@ async function importPdfAsImage(file) {
 
     const dataUrl = offscreen.toDataURL('image/png');
 
-    fabric.Image.fromURL(dataUrl, function (img) {
+    await fabric.FabricImage.fromURL(dataUrl).then(img => {
         // Same placement/scaling logic as the existing image import, so a
         // dropped-in PDF page behaves identically to any other image:
         // selectable, movable, scalable, and drawn in normal canvas order
@@ -639,7 +641,7 @@ async function importPdfAsImage(file) {
             isPdfPage: true
         });
         canvas.add(img);
-        canvas.sendToBack(img); // PDFs are usually reference material to draw over
+        canvas.sendObjectToBack(img); // PDFs are usually reference material to draw over
         canvas.setActiveObject(img);
         canvas.renderAll();
         saveHistory();
@@ -649,7 +651,7 @@ async function importPdfAsImage(file) {
 document.getElementById('pdf-loader').addEventListener('change', function (e) {
     const file = e.target.files[0];
     if (!file) return;
-    importPdfAsImage(file).catch(err => console.error('PDF import failed:', err));
+    importPdfAsImage(file).catch(err => alert('PDF import failed: ' + err.message));
     this.value = '';
     document.getElementById('select-tool').click();
 });
