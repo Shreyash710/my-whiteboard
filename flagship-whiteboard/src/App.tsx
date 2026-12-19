@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Tldraw, track, type Editor } from 'tldraw'
+import { DEFAULT_THEME, DefaultColorStyle, DefaultToolbar, react, Tldraw, track, type Editor, type TLDefaultColor } from 'tldraw'
 import { getAssetUrlsByImport } from '@tldraw/assets/imports.vite'
-import { ArrowDownToLine, ChevronLeft, ChevronRight, FilePlus2, FolderOpen, Keyboard, PanelsTopLeft, Plus, Presentation, X } from 'lucide-react'
+import { ArrowDownToLine, ChevronLeft, ChevronRight, FilePlus2, FolderOpen, Keyboard, Moon, PanelsTopLeft, Plus, Presentation, Sun, X } from 'lucide-react'
 import { exportBoard, pdfPages, readBoard } from './files'
 import { OldPdfShape } from './OldPdf'
 import 'tldraw/tldraw.css'
@@ -9,6 +9,17 @@ import './App.css'
 
 const assets = getAssetUrlsByImport(url => new URL(url, document.baseURI).href)
 const shapeUtils = [OldPdfShape]
+const components = { Toolbar: () => <DefaultToolbar maxItems={10} maxSizePx={540} /> }
+declare module 'tldraw' {
+  interface TLThemeDefaultColors { ink: TLDefaultColor }
+}
+// The built-in black swatch becomes white on a dark canvas. This ink stays black on paper.
+const { light, dark } = DEFAULT_THEME.colors
+const ink = { ...light.black, solid: '#000000', fill: '#000000' }
+const themes = { default: { ...DEFAULT_THEME, colors: {
+  light: { ...light, ink }, dark: { ...dark, ink },
+} } }
+const overrides = { translations: { en: { 'color-style.ink': 'Black ink' } } }
 const key = 'flagship.library.v1'
 type Board = { id: string; name: string; opened: number }
 const original = { id: 'my-flagship-whiteboard', name: 'My whiteboard', opened: Date.now() }
@@ -49,6 +60,7 @@ export default function App() {
   const [editor, setEditor] = useState<Editor>()
   const [panel, setPanel] = useState<'boards' | 'export' | 'keys' | null>(null)
   const [present, setPresent] = useState(false)
+  const [isDark, setDark] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const pdf = useRef<HTMLInputElement>(null)
@@ -84,6 +96,21 @@ export default function App() {
 
   useEffect(() => {
     if (!editor) return
+    let lastMode: string | undefined
+    return react('Board theme', () => {
+      const mode = editor.getColorMode()
+      if (mode === lastMode) return
+      lastMode = mode
+      setDark(mode === 'dark')
+      const color = editor.getStyleForNextShape(DefaultColorStyle)
+      if (mode === 'dark' && (color === 'black' || color === 'white')) {
+        editor.setStyleForNextShapes(DefaultColorStyle, 'ink', { history: 'ignore' })
+      }
+    })
+  }, [editor])
+
+  useEffect(() => {
+    if (!editor) return
     editor.updateInstanceState({ isReadonly: present })
     if (present) editor.setCurrentTool('hand')
     else editor.setCurrentTool('select')
@@ -109,22 +136,30 @@ export default function App() {
     return () => window.removeEventListener('keydown', shortcuts, true)
   }, [editor, board.name, busy])
 
-  return <main>
+  return <main data-theme={isDark ? 'dark' : 'light'}>
     {!present && <header>
+      <div className="board-group">
       <button className="brand" onClick={() => setPanel('boards')} title="Recent boards"><PanelsTopLeft /> Boards</button>
       <input aria-label="Board name" value={board.name} maxLength={80}
         onChange={e => {
           try { update([{ ...board, name: e.target.value }, ...boards.slice(1)]) }
           catch { setError('Could not save the board name.') }
         }} />
-      <span className="autosave">Local autosave</span>
-      <button disabled={!editor} onClick={() => pdf.current?.click()}><FilePlus2 /> Import PDF</button>
-      <button disabled={!editor} onClick={() => setPanel('export')}><ArrowDownToLine /> Export</button>
+      </div>
+      <div className="file-group">
+      <button title="Import PDF" aria-label="Import PDF" disabled={!editor} onClick={() => pdf.current?.click()}><FilePlus2 /><span>Import PDF</span></button>
+      <button title="Export" aria-label="Export" disabled={!editor} onClick={() => setPanel('export')}><ArrowDownToLine /><span>Export</span></button>
+      <button title={isDark ? 'Light mode' : 'Dark mode'} disabled={!editor}
+        onClick={() => editor?.user.updateUserPreferences({ colorScheme: isDark ? 'light' : 'dark' })}>
+        {isDark ? <Sun /> : <Moon />}
+      </button>
       <button title="Shortcuts" onClick={() => setPanel('keys')}><Keyboard /></button>
       <button title="Present (F5)" disabled={!editor} onClick={() => setPresent(true)}><Presentation /></button>
+      </div>
     </header>}
     <section className="canvas" inert={!!panel || !!busy}>
-      <Tldraw key={board.id} persistenceKey={board.id} shapeUtils={shapeUtils}
+      <Tldraw key={board.id} persistenceKey={board.id} shapeUtils={shapeUtils} themes={themes} overrides={overrides}
+        components={components}
         assetUrls={assets} licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY} hideUi={present}
         onMount={ed => {
           if (pending.current) {
@@ -159,6 +194,7 @@ export default function App() {
         <button className="close" title="Close" onClick={() => setPanel(null)}><X /></button>
         {panel === 'boards' && <>
           <h2>Recent boards</h2>
+          <p className="autosave">Boards autosave on this device.</p>
           <div className="actions">
             <button className="primary" onClick={() => open()}><Plus /> New board</button>
             <button disabled={!editor} onClick={() => file.current?.click()}><FolderOpen /> Open .tldr</button>
