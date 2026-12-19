@@ -1,5 +1,5 @@
-appId: io.github.shreyash710.flagship
-productName: Flagship Whiteboard
+appId: io.github.shreyash710.whiteboard
+productName: Whiteboard
 directories:
   output: release
 files:

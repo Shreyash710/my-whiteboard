@@ -1,6 +1,15 @@
 const { app, BrowserWindow, dialog, ipcMain, net, protocol, session } = require('electron')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
+const { existsSync } = require('node:fs')
+
+app.setName('Whiteboard')
+// Reuse existing Chromium storage without copying or moving live IndexedDB files.
+const previousProfile = path.join(app.getPath('appData'), app.isPackaged ? 'Flagship Whiteboard' : 'flagship-whiteboard')
+if (!app.commandLine.hasSwitch('user-data-dir') && existsSync(previousProfile)) {
+  app.setPath('userData', previousProfile)
+  app.setPath('sessionData', previousProfile)
+}
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'board', privileges: { standard: true, secure: true, supportFetchAPI: true }
@@ -46,7 +55,7 @@ function checkUpdates() {
   autoUpdater.on('error', error => console.warn('Update unavailable', error.message))
   autoUpdater.on('update-available', async ({ version }) => {
     const { response } = await dialog.showMessageBox({
-      message: 'Download Flagship ' + version + '?', buttons: ['Download', 'Later']
+      message: 'Download Whiteboard ' + version + '?', buttons: ['Download', 'Later']
     })
     if (!response) autoUpdater.downloadUpdate().catch(console.warn)
   })

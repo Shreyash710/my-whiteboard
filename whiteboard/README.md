@@ -1,4 +1,4 @@
-# Flagship desktop app
+# Whiteboard desktop app
 
 See the [project guide](../README.md) for setup, backups, PDF behavior, testing and Windows releases.
 

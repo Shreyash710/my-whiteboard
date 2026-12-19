@@ -1,10 +1,10 @@
-﻿node_modules/
+node_modules/
 dist/
 .env
 .env.*
 !.env.example
 
-flagship-whiteboard/release/
-flagship-whiteboard/public/pdf/
+whiteboard/release/
+whiteboard/public/pdf/
 playwright-report/
 test-results/

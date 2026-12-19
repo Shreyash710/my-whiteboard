@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_THEME, DefaultColorStyle, DefaultToolbar, react, Tldraw, track, type Editor, type TLDefaultColor } from 'tldraw'
 import { getAssetUrlsByImport } from '@tldraw/assets/imports.vite'
-import { ArrowDownToLine, ChevronLeft, ChevronRight, FilePlus2, FolderOpen, Keyboard, Moon, PanelsTopLeft, Plus, Presentation, Sun, X } from 'lucide-react'
+import { ArrowDownToLine, ChevronLeft, ChevronRight, FilePlus2, FolderOpen, Keyboard, Moon, PanelsTopLeft, Plus, Presentation, Sun, Trash2, X } from 'lucide-react'
+import { ImportManager } from './ImportManager'
 import { exportBoard, pdfPages, readBoard } from './files'
 import { OldPdfShape } from './OldPdf'
 import 'tldraw/tldraw.css'
@@ -20,6 +21,7 @@ const themes = { default: { ...DEFAULT_THEME, colors: {
   light: { ...light, ink }, dark: { ...dark, ink },
 } } }
 const overrides = { translations: { en: { 'color-style.ink': 'Black ink' } } }
+// Stable storage identifiers keep boards created before the rename available.
 const key = 'flagship.library.v1'
 type Board = { id: string; name: string; opened: number }
 const original = { id: 'my-flagship-whiteboard', name: 'My whiteboard', opened: Date.now() }
@@ -36,7 +38,11 @@ function library(): Board[] {
   return [original]
 }
 
-const PageNav = track(function PageNav({ editor }: { editor: Editor }) {
+const PageNav = track(function PageNav({ editor, onDelete }: { editor: Editor; onDelete?: (id: string) => void }) {
+  const selected = editor.getOnlySelectedShape()
+  if (onDelete && selected?.type === 'image' && !selected.meta.pdfPage) {
+    return <nav className="pages"><button onClick={() => onDelete(selected.id)}><Trash2 /> Delete image</button></nav>
+  }
   const pages = pdfPages(editor)
   if (!pages.length) return null
   const y = editor.getViewportPageBounds().center.y
@@ -51,6 +57,7 @@ const PageNav = track(function PageNav({ editor }: { editor: Editor }) {
       {pages.map((page, j) => <option key={page.id} value={j}>{String(page.meta.pdfName)} · {String(page.meta.pdfPage)}</option>)}
     </select>
     <button title="Next PDF page" disabled={i === pages.length - 1} onClick={() => go(i + 1)}><ChevronRight /></button>
+    {onDelete && <button title="Delete PDF or page" onClick={() => onDelete(pages[i].id)}><Trash2 /></button>}
   </nav>
 })
 
@@ -58,7 +65,12 @@ export default function App() {
   const [boards, setBoards] = useState(library)
   const board = boards[0]
   const [editor, setEditor] = useState<Editor>()
-  const [panel, setPanel] = useState<'boards' | 'export' | 'keys' | null>(null)
+  const [panel, setPanel] = useState<'boards' | 'export' | 'keys' | 'imports' | null>(null)
+  const [target, setTarget] = useState<string>()
+  function manageImports(id?: string) {
+    setTarget(id)
+    setPanel('imports')
+  }
   const [present, setPresent] = useState(false)
   const [isDark, setDark] = useState(false)
   const [busy, setBusy] = useState('')
@@ -148,6 +160,7 @@ export default function App() {
       </div>
       <div className="file-group">
       <button title="Import PDF" aria-label="Import PDF" disabled={!editor} onClick={() => pdf.current?.click()}><FilePlus2 /><span>Import PDF</span></button>
+      <button title="Delete imported PDF or image" disabled={!editor} onClick={() => manageImports()}><Trash2 /></button>
       <button title="Export" aria-label="Export" disabled={!editor} onClick={() => setPanel('export')}><ArrowDownToLine /><span>Export</span></button>
       <button title={isDark ? 'Light mode' : 'Dark mode'} disabled={!editor}
         onClick={() => editor?.user.updateUserPreferences({ colorScheme: isDark ? 'light' : 'dark' })}>
@@ -170,7 +183,7 @@ export default function App() {
           }
           setEditor(ed)
         }} />
-      {editor && <PageNav editor={editor} />}
+      {editor && <PageNav editor={editor} onDelete={present ? undefined : manageImports} />}
     </section>
     {present && <button className="exit" onClick={() => setPresent(false)}><X /> Exit</button>}
     <input hidden ref={pdf} type="file" accept="application/pdf" aria-label="Import PDF file"
@@ -192,6 +205,7 @@ export default function App() {
     {panel && <div className="shade" onClick={() => setPanel(null)}>
       <article role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <button className="close" title="Close" onClick={() => setPanel(null)}><X /></button>
+        {panel === 'imports' && editor && <ImportManager editor={editor} target={target} close={() => setPanel(null)} />}
         {panel === 'boards' && <>
           <h2>Recent boards</h2>
           <p className="autosave">Boards autosave on this device.</p>

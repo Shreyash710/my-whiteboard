@@ -6,13 +6,13 @@
   "author": "Shreyash710",
   "repository": "github:Shreyash710/my-whiteboard",
   "scripts": {
-    "setup": "npm --prefix flagship-whiteboard ci",
-    "start": "npm --prefix flagship-whiteboard run start",
-    "dev": "npm --prefix flagship-whiteboard run dev",
-    "build": "npm --prefix flagship-whiteboard run build",
-    "lint": "npm --prefix flagship-whiteboard run lint",
-    "test": "npm --prefix flagship-whiteboard run test",
-    "dist": "npm --prefix flagship-whiteboard run dist",
+    "setup": "npm --prefix whiteboard ci",
+    "start": "npm --prefix whiteboard run start",
+    "dev": "npm --prefix whiteboard run dev",
+    "build": "npm --prefix whiteboard run build",
+    "lint": "npm --prefix whiteboard run lint",
+    "test": "npm --prefix whiteboard run test",
+    "dist": "npm --prefix whiteboard run dist",
     "legacy": "npm --prefix legacy start"
   }
 }

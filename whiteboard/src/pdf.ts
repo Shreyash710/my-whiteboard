@@ -14,6 +14,7 @@ export async function importPdf(editor: Editor, file: File, progress: (label: st
   })
   const assets: TLImageAsset[] = []
   const pages: TLShapePartial<TLImageShape>[] = []
+  const pdfId = crypto.randomUUID()
   const center = editor.getViewportPageBounds().center
   const existing = editor.getCurrentPageBounds()
   let y = existing ? existing.maxY + 32 : center.y
@@ -42,7 +43,7 @@ export async function importPdf(editor: Editor, file: File, progress: (label: st
       if (n === 1 && !existing) y -= h / 2
       pages.push({
         id: createShapeId(), type: 'image', x: center.x - w / 2, y, isLocked: true,
-        props: { assetId: asset.id, w, h }, meta: { pdfPage: n, pdfName: file.name },
+        props: { assetId: asset.id, w, h }, meta: { pdfId, pdfPage: n, pdfName: file.name },
       })
       y += h + 32
       canvas.width = 0

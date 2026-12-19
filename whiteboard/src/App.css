@@ -72,7 +72,7 @@ main > [role=alert] { bottom: 96px; left: 50%; transform: translateX(-50%); padd
 }
 .canvas .tlui-style-panel__wrapper { margin: 0; }
 .canvas .tlui-menu-zone::before { display: none; }
-@media (max-width: 1230px) {
+@media (max-width: 1350px) {
   .file-group span { display: none; }
 }
 @media (max-width: 1040px) {
@@ -84,7 +84,15 @@ main > [role=alert] { bottom: 96px; left: 50%; transform: translateX(-50%); padd
 @media (max-width: 560px) {
   header { inset: 6px 5px auto; }
   header button { padding-inline: 6px; }
-  header input { width: calc(100vw - 280px); min-width: 26px; }
+  header input { width: calc(100vw - 310px); min-width: 26px; }
   .pages select { max-width: 108px; }
   .pages { bottom: 60px; }
 }
+.import-row, .delete-actions { display: flex; align-items: center; gap: 6px; }
+.import-row .locate { flex: 1; text-align: left; min-width: 0; white-space: normal; }
+.locate svg { flex-shrink: 0; }
+.import-name, .locate span { overflow-wrap: anywhere; }
+.locate small { display: block; margin-top: 3px; }
+.delete-actions { flex-wrap: wrap; justify-content: flex-end; margin-top: 22px; }
+article .danger { background: #bd263c; color: white; }
+article .danger:hover { background: #a61b31; }

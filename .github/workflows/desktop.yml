@@ -21,11 +21,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: |
-            flagship-whiteboard/package-lock.json
+            whiteboard/package-lock.json
             legacy/package-lock.json
       - run: npm run setup
       - run: npm --prefix legacy ci --omit=optional --ignore-scripts
-      - run: npm --prefix flagship-whiteboard audit --audit-level=high
+      - run: npm --prefix whiteboard audit --audit-level=high
       - run: npm --prefix legacy audit --omit=optional --audit-level=high
       - run: npm run lint
       - run: npm run build
@@ -46,7 +46,7 @@ jobs:
         env:
           VITE_TLDRAW_LICENSE_KEY: ${{ secrets.VITE_TLDRAW_LICENSE_KEY }}
       - name: Upload installer and update metadata
-        working-directory: flagship-whiteboard
+        working-directory: whiteboard
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,4 +54,4 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $files = Get-ChildItem release/*.exe,release/*.blockmap,release/latest.yml -File
           if ($files.Count -lt 3) { throw 'Missing release artifacts' }
-          gh release create "v$version" --target "$env:GITHUB_SHA" --draft --generate-notes --title "Flagship Whiteboard $version" @($files.FullName)
+          gh release create "v$version" --target "$env:GITHUB_SHA" --draft --generate-notes --title "Whiteboard $version" @($files.FullName)
