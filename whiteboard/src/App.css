@@ -96,3 +96,7 @@ main > [role=alert] { bottom: 96px; left: 50%; transform: translateX(-50%); padd
 .delete-actions { flex-wrap: wrap; justify-content: flex-end; margin-top: 22px; }
 article .danger { background: #bd263c; color: white; }
 article .danger:hover { background: #a61b31; }
+.board-row { display: flex; align-items: center; gap: 4px; }
+.board-row .row { flex: 1; min-width: 0; text-align: left; }
+.board-row .delete-board { color: var(--muted); }
+.board-row .delete-board:is(:hover, :focus-visible) { color: var(--error); }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { DEFAULT_THEME, DefaultColorStyle, DefaultToolbar, react, Tldraw, track, type Editor, type TLDefaultColor } from 'tldraw'
 import { getAssetUrlsByImport } from '@tldraw/assets/imports.vite'
 import { ArrowDownToLine, ChevronLeft, ChevronRight, FilePlus2, FolderOpen, Keyboard, Moon, PanelsTopLeft, Plus, Presentation, Sun, Trash2, X } from 'lucide-react'
@@ -25,6 +26,27 @@ const overrides = { translations: { en: { 'color-style.ink': 'Black ink' } } }
 const key = 'flagship.library.v1'
 type Board = { id: string; name: string; opened: number }
 const original = { id: 'my-flagship-whiteboard', name: 'My whiteboard', opened: Date.now() }
+
+// tldraw 5 stores the records, session and imported blobs together per persistenceKey.
+async function eraseBoardData(id: string, blocked: () => void) {
+  const db = 'TLDRAW_DOCUMENT_v2' + id
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(db)
+    request.onblocked = blocked
+    request.onerror = () => reject(new Error('Could not delete the board from this device. Please try again.'))
+    request.onsuccess = () => resolve()
+  })
+  // A failure to update tldraw's auxiliary index must not restore a deleted board.
+  try {
+    const index = 'TLDRAW_DB_NAME_INDEX_v2'
+    const names = JSON.parse(localStorage.getItem(index) ?? '[]')
+    if (Array.isArray(names) && names.includes(db)) {
+      localStorage.setItem(index, JSON.stringify(names.filter(name => name !== db)))
+    }
+  } catch (error) {
+    console.warn('Could not refresh the local database index', error)
+  }
+}
 function library(): Board[] {
   try {
     const data = localStorage.getItem(key)
@@ -65,7 +87,8 @@ export default function App() {
   const [boards, setBoards] = useState(library)
   const board = boards[0]
   const [editor, setEditor] = useState<Editor>()
-  const [panel, setPanel] = useState<'boards' | 'export' | 'keys' | 'imports' | null>(null)
+  const [panel, setPanel] = useState<'boards' | 'export' | 'keys' | 'imports' | 'deleteBoard' | null>(null)
+  const [deleting, setDeleting] = useState<Board>()
   const [target, setTarget] = useState<string>()
   function manageImports(id?: string) {
     setTarget(id)
@@ -82,6 +105,26 @@ export default function App() {
   function update(next: Board[]) {
     localStorage.setItem(key, JSON.stringify(next))
     setBoards(next)
+  }
+  async function deleteBoard(item: Board) {
+    const remaining = boards.filter(b => b.id !== item.id)
+    if (!remaining.length) {
+      remaining.push({ id: crypto.randomUUID(), name: 'Untitled board', opened: Date.now() })
+    }
+    // Unmount the active editor first so its sync client releases IndexedDB.
+    flushSync(() => {
+      update(remaining)
+      if (item.id === board.id) setEditor(undefined)
+      setDeleting(undefined)
+      setBusy('Deleting board…')
+    })
+    try {
+      await eraseBoardData(item.id, () => setBusy('Close this board in other windows to finish deleting it.'))
+    } catch (err) {
+      update([...remaining, item])
+      throw err
+    }
+    setPanel('boards')
   }
   function open(item?: Board, snapshot?: ReturnType<typeof readBoard>, name = 'Untitled board') {
     try {
@@ -149,7 +192,7 @@ export default function App() {
   }, [editor, board.name, busy])
 
   return <main data-theme={isDark ? 'dark' : 'light'}>
-    {!present && <header>
+    {!present && <header inert={!!busy || !!panel}>
       <div className="board-group">
       <button className="brand" onClick={() => setPanel('boards')} title="Recent boards"><PanelsTopLeft /> Boards</button>
       <input aria-label="Board name" value={board.name} maxLength={80}
@@ -213,9 +256,27 @@ export default function App() {
             <button className="primary" onClick={() => open()}><Plus /> New board</button>
             <button disabled={!editor} onClick={() => file.current?.click()}><FolderOpen /> Open .tldr</button>
           </div>
-          {boards.map(b => <button className="row" key={b.id} onClick={() => open(b)}>
-            {b.name || 'Untitled board'} <small>{b.id === board.id ? 'Current' : new Date(b.opened).toLocaleDateString()}</small>
-          </button>)}
+          {boards.map(b => <div className="board-row" key={b.id}>
+            <button className="row" onClick={() => open(b)}>
+              {b.name || 'Untitled board'} <small>{b.id === board.id ? 'Current' : new Date(b.opened).toLocaleDateString()}</small>
+            </button>
+            <button className="delete-board" title={'Delete ' + (b.name || 'Untitled board')}
+              onClick={() => { setDeleting(b); setPanel('deleteBoard') }}>
+              <Trash2 />
+            </button>
+          </div>)}
+        </>}
+        {panel === 'deleteBoard' && deleting && <>
+          <h2>Delete board?</h2>
+          <p className="import-name">Permanently delete <strong>“{deleting.name || 'Untitled board'}”</strong> and all its drawings and imported media from this device?</p>
+          <p>This cannot be undone. Original files and exported backups will stay intact.</p>
+          {deleting.id === board.id && <p>{boards.length === 1
+            ? 'A new blank board will open.'
+            : 'The next most recent board will open.'}</p>}
+          <div className="delete-actions">
+            <button autoFocus onClick={() => setPanel('boards')}>Cancel</button>
+            <button className="danger" onClick={() => run(() => deleteBoard(deleting))}>Delete board</button>
+          </div>
         </>}
         {panel === 'export' && editor && <>
           <h2>Export board</h2>

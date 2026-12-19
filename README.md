@@ -22,6 +22,7 @@ For a double-click development launcher on Windows, run `./whiteboard/launcher/b
 ## Work with boards
 
 - **Boards** opens recent boards, creates a new one or restores a `.tldr` backup into a separate board. Edit the title in the header to rename a board.
+- **Delete a board** with the trash button beside its name in Recent boards. Confirmation permanently removes its local drawings and imported media. Export a backup first if you might need it again. Deleting the current board opens the next most recent one, or a blank board if none remain.
 - **Import PDF** places each page on the canvas as a locked image. Use the page selector or arrows to move between pages. Draw over the page and undo annotations as usual. Keep the original for searchable text, links and forms.
 - **Delete imports** using the trash button beside Import PDF. Click a filename to locate it, or its trash button to confirm removal. The PDF navigator also lets you delete the current page or the entire PDF. Select an image for a **Delete image** button. Annotations and source files stay intact. Press **Ctrl+Z** to undo.
 - **Export** saves the current canvas as PNG or SVG. PDF export flattens each imported page with its annotations. Marks outside those page boundaries are excluded. Without imported pages, the current canvas becomes one PDF page.

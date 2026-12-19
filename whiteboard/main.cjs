@@ -34,7 +34,8 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   const dev = !app.isPackaged && process.env.NODE_ENV === 'development'
-  win.loadURL(dev ? 'http://localhost:5173' : 'board://app/index.html')
+  const port = process.env.WHITEBOARD_TEST_SERVER === '1' ? 5174 : 5173
+  win.loadURL(dev ? 'http://localhost:' + port : 'board://app/index.html')
   win.webContents.on('render-process-gone', async (_, details) => {
     if (details.reason === 'clean-exit') return
     const result = await dialog.showMessageBox(win, {
